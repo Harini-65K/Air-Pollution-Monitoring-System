@@ -1,0 +1,167 @@
+#include <dht.h>
+#include <LiquidCrystal_I2C.h>
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+
+#define DHTPIN 8  
+
+ int gas_smoke=A0;
+ int gas_alco=A1;
+ 
+dht DHT;
+float temp;
+int alcoholThres = 500;
+int hm;
+int analogSensor1;
+int analogSensor2;
+int i=0;
+void setup()
+{
+ Serial.begin(115200);
+ lcd.init();
+ lcd.backlight();
+ lcd.clear();  
+ lcd.print("IOT BASED AIR");
+ lcd.setCursor(0,1);
+ lcd.print("POLLUTION MONITOR");
+ delay(2000);
+ lcd.clear();  
+ lcd.print("WIFI INITIALIZE");
+ lcd.setCursor(0,1);
+ lcd.print("TURN ON HOTSPOT");
+ wifi_init();
+}
+
+void loop()
+{
+  mydht();
+  smokeTest();
+  propaneTest();
+  i=i+1;
+  if(i==5)
+  {
+    i=0;
+    lcd.clear();
+    lcd.print("data sending ");
+    lcd.setCursor(0,1);
+     lcd.print(" to Cloud");
+  sendtoserver();
+  }
+}
+
+//============================smoke function============================================//
+
+void smokeTest()
+{
+  Serial.println(analogRead(gas_smoke));
+  analogSensor1 = analogRead(gas_smoke);
+  analogSensor1=analogSensor1*75;
+  lcd.clear();
+    lcd.print("CO2 VALUE=");
+    lcd.print(analogSensor1);
+    lcd.print("ppm");
+    delay(3000);
+}
+
+//============================alcohol function============================================//
+
+void propaneTest()
+{
+   
+    analogSensor2 = analogRead(gas_alco);
+    analogSensor2 =analogSensor2/25;
+    lcd.clear();
+    lcd.print("METHANE=");
+    lcd.print(analogSensor2);
+    lcd.print("ppm");
+    Serial.println(analogSensor2);
+    delay(3000);
+}
+
+
+//======================================dht sensor============================//
+void mydht()
+  {
+
+     int chk = DHT.read11(DHTPIN);
+     hm=DHT.humidity;
+     temp=DHT.temperature;
+     hm=hm+30;
+  Serial.print("Temperature = ");
+  Serial.println(temp);
+  Serial.print("Humidity = ");
+  Serial.println(hm);
+  lcd.clear();
+  lcd.print("Temperature=");
+         lcd.print(temp);
+         lcd.print( "c");
+         lcd.setCursor(0, 1);
+         lcd.print("Humidity   =");
+         lcd.print(hm);
+         lcd.print("%");
+   delay(1000);
+ }
+
+
+
+
+//----------------------------WIFI------------------//  
+
+void wifi_init()//wifi intialization
+{
+  Serial.begin(115200);//setting the baud rate
+  delay(2000);
+  Serial.println("AT");//start command
+  delay(2000);
+  Serial.println("AT+CWMODE=1");//mode selection
+  delay(2000);
+  Serial.println("AT+CWLAP");
+  delay(2000);  delay(2000);  delay(2000);
+ // Serial.println("AT+CWJAP=\"epark\",\"dontaskpassword\"\r\n");//setting the internet connection
+   Serial.println("AT+CWJAP=\"HARINI\",\"Harini12\"\r\n");
+  delay(2000);
+}
+//------------------------------SENDING TO SERVER----------------------------//
+
+void sendtoserver()
+{
+
+//  https://www.thingspeak.com/update?api_key=8JDUGG4X06TNUIWY&field1=0.20&field2=4.25&field3=0.42&field4=0.02&field5=0.00&field6=1.80&field7=1.82&field8=50
+  String temp = "GET https://184.106.153.149/update?api_key=2ZJOZLR57KTU86JR&field1="; //get the api key
+  temp += String(analogSensor1); //sending the voltge of wind to the server
+  //  temp+=500;
+  temp += "&field2=";
+  temp += String(analogSensor2); //sending the voltge of solar to the server
+  temp += "&field3=";
+  //  temp+=50;
+  temp += String(temp); ////sending the cuurent of wind to the server
+  temp += "&field4=";
+   temp += String(hm);
+  temp += "\r\n";
+  //temp+="\r\n\r\n\r\n";
+  Serial.println("AT+CIPSTART=\"TCP\",\"184.106.153.149\",80\r\n");//start the sending to server
+  delay(2000);
+  //Serial.println("AT+CIPSEND=0,"+String(temp.length()));
+  Serial.println("AT+CIPSEND=" + String(temp.length())); //sending the string to server
+  Serial.println("\r\n");
+
+  //Serial.println("AT+CIPSEND=87\r\n");
+  delay(2000);
+  Serial.println(temp);
+  //Serial.println("GET https://184.106.153.149/update?api_key=9FUQ5PCW9XIL6A2G&field1=70&field2=90\r\n");
+  //Serial.print("GET https://184.106.153.149/update?api_key=9FUQ5PCW9XIL6A2G&field1=");
+  //Serial.print(temp);
+  Serial.print("\r\n");
+  delay(2000);
+  Serial.println("\r\n\r\n\r\n\r\n\r\n\r\n");
+  delay(2000);
+  delay(2000);
+  // temp='0';
+
+}
+
+//-----------------------------UPLOADING FUNCTION------------------//
+void uploading()//uploading funtion
+{
+  sendtoserver();
+  Serial.println("Sending to IOT");
+}
